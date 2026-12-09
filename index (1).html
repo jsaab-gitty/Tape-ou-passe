@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tape ou passe</title>
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f1ea;--cd:#fff;--tx:#1d1c19;--mu:#6d6a60;--ac:#1f6b4f;--no:#b3402a;--bd:#d9d4c7;--gd:#e8b923;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15191a;--cd:#202626;--tx:#eeeae0;--mu:#9a968a;--ac:#4cb58a;--no:#e0735c;--bd:#35403f;--gd:#e8b923;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15191a;--cd:#202626;--tx:#eeeae0;--mu:#9a968a;--ac:#4cb58a;--no:#e0735c;--bd:#35403f;--gd:#e8b923;color-scheme:dark}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+main{max-width:480px;margin:0 auto;padding:12px}
+h1{font-size:20px;margin:4px 0 8px}
+.box{background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:10px;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.sp{justify-content:space-between}
+.mu{color:var(--mu);font-size:13px}
+.c{width:46px;height:64px;border:1px solid var(--bd);border-radius:7px;background:#fff;color:#1d1c19;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:700;font-size:20px;line-height:1}
+.c small{font-size:16px}.c.r{color:#c0332b}
+.c.w{border:2px solid var(--gd);box-shadow:0 0 0 2px #e8b92355}
+.c.b{background:repeating-linear-gradient(45deg,#2c5d8a,#2c5d8a 5px,#244d73 5px,#244d73 10px)}
+.p{display:flex;justify-content:space-between;padding:5px 0;border-bottom:1px solid var(--bd)}
+.p:last-child{border:0}.p.cur{font-weight:700;color:var(--ac)}
+.t{font-size:12px;padding:1px 7px;border-radius:9px;border:1px solid var(--bd)}
+.tap{background:var(--no);color:#fff;border-color:var(--no)}.pas{color:var(--mu)}
+button{font:inherit;font-weight:600;border:0;border-radius:10px;padding:12px 16px;background:var(--ac);color:#fff;flex:1}
+button.no{background:var(--no)}button:disabled{opacity:.35}
+.pot{font-size:22px;font-weight:700}
+.big{margin:6px 0}
+input{font:inherit;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--cd);color:var(--tx);width:100%;box-sizing:border-box;margin:6px 0}
+button.x{flex:0;padding:2px 10px;background:var(--no)}
+[hidden]{display:none!important}
+#st{position:sticky;top:0;z-index:5;background:#e8b923;color:#1d1c19;text-align:center;padding:6px;border-radius:8px;margin-bottom:8px;font-weight:600}</style></head><body><main>
+<div id="st" hidden></div>
+<h1>Tape ou passe</h1>
+<div id="home" class="box">
+<input id="nm" maxlength="14" placeholder="Ton prénom">
+<button style="width:100%" onclick="go1('create')">Créer une table</button>
+<div class="mu" style="margin:12px 0 0">Ou rejoindre avec le code d’un ami :</div>
+<input id="cd" maxlength="4" placeholder="Code (4 lettres)" style="text-transform:uppercase">
+<button style="width:100%" onclick="go1('join')">Rejoindre</button>
+<p class="mu" id="er"></p>
+</div>
+<div id="lobby" class="box" hidden>
+<div class="mu">Code de la table</div><div class="pot" id="code"></div>
+<div id="lb"></div>
+<div id="hb" class="row" hidden><button onclick="S1({t:'bot',d:1})">+ Ordi</button><button onclick="S1({t:'bot',d:-1})">− Ordi</button><button onclick="cp()">Copier le lien</button><button class="no" onclick="S1({t:'start'})">Lancer</button></div>
+<input id="lk" readonly hidden onclick="this.select()">
+<p class="mu" id="wt" hidden>En attente de l’hôte…</p>
+</div>
+<div id="game" hidden>
+<div class="box row sp"><div><div class="mu">Pot central</div><div class="pot" id="pot"></div></div>
+<div style="text-align:center"><div class="mu">Joker</div><div id="jk"></div></div>
+<div class="mu" id="rd"></div></div>
+<div class="box" id="pls"></div>
+<div class="box" id="mine"><div class="mu">Ta main <span id="wl"></span></div><div class="row big" id="me"></div><div id="bst"></div></div>
+<div class="row"><button class="no" id="bt" onclick="act('tap')" disabled>Taper</button><button id="bp" onclick="act('pass')" disabled>Passer</button></div>
+<p class="mu" id="log"></p>
+<div class="box" id="res" hidden></div>
+</div></main>
+<script>
+const $=i=>document.getElementById(i);
+const L=v=>v==14?"A":v==13?"R":v==12?"D":v==11?"V":v;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const card=(c,w)=>`<div class="c ${c.s=="♥"||c.s=="♦"?"r":""} ${w?"w":""}">${L(c.r)}<small>${c.s}</small></div>`;
+let ws,S=null,sent=false,lt=-1,pend=null,tm=null;
+const pid=localStorage.tp_pid||(localStorage.tp_pid=Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-5));
+const q=new URLSearchParams(location.search).get("t");if(q)$("cd").value=q;
+function S1(m){if(ws&&ws.readyState==1)ws.send(JSON.stringify(m))}
+function stat(t){$("st").textContent=t||"";$("st").hidden=!t}
+function home(msg){S=null;localStorage.removeItem("tp_code");$("home").hidden=false;$("lobby").hidden=true;$("game").hidden=true;$("er").textContent=msg||""}
+function open(){clearTimeout(tm);try{if(ws){ws.onclose=null;ws.close()}}catch(e){}
+const w=ws=new WebSocket((location.protocol=="https:"?"wss://":"ws://")+location.host);
+w.onopen=()=>{stat("");S1({t:"hello",pid,code:localStorage.tp_code||""});if(pend){const m=pend;pend=null;S1(m)}};
+w.onmessage=e=>{if(w!==ws)return;const m=JSON.parse(e.data);
+if(m.t=="err")$("er").textContent=m.e;
+else if(m.t=="none"){if(S||localStorage.tp_code)home("La table n’existe plus.")}
+else if(m.t=="kicked")home("Tu as été retiré de la table.");
+else{S=m;localStorage.tp_code=m.code;render()}};
+w.onclose=()=>{if(w!==ws)return;if(S||localStorage.tp_code){stat("Reconnexion…");tm=setTimeout(open,1500)}};
+w.onerror=()=>{}}
+function go1(t){$("er").textContent="";const m={t,name:$("nm").value,code:$("cd").value};
+if(t=="join"&&!m.code.trim()){$("er").textContent="Entre le code de la table.";return}
+if(ws&&ws.readyState==1)S1(m);else{pend=m;open()}}
+setInterval(()=>S1({t:"ping"}),20000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(S||localStorage.tp_code)){stat("Reconnexion…");open()}});
+window.addEventListener("online",()=>{if(S||localStorage.tp_code)open()});
+if(localStorage.tp_code)open();
+function act(v){if(sent)return;sent=true;S1({t:"act",v,turn:S.turn});render()}
+function cp(){const u=location.origin+"/?t="+S.code,k=$("lk");const sh=()=>{k.value=u;k.hidden=false;k.select()};try{navigator.clipboard.writeText(u).then(()=>{k.value="Lien copié : "+u;k.hidden=false},sh)}catch(e){sh()}}
+function resHTML(r){let h=`<b>${esc(r.text)}</b>`;
+(r.rows||[]).forEach(e=>{h+=`<div class="big"><b>${esc(e.n)}</b> : <span class="t ${e.win?"":"tap"}">${e.win?"gagne"+(e.sh?" +"+e.sh:""):"perd −"+e.x}</span>`+(e.hand?`<div class="row" style="margin:4px 0">${e.hand.map(c=>card(c,c.r==S.j.r)).join("")}</div><div class="mu"><b>${esc(e.desc)}</b><br>${esc(e.arr)}</div>`:"")+"</div>"});
+if(r.hid)h+='<p class="mu">Tu n’as pas tapé : tu ne vois pas leurs cartes.</p>';
+return h+`<p>Pot : <b>${r.pot}</b>.${r.dead.length?" Éliminé(s) faute de jetons : "+r.dead.map(esc).join(", ")+".":""}</p>`}
+function render(){
+$("home").hidden=true;$("er").textContent="";
+const play=S.ph=="play"&&S.j;
+$("lobby").hidden=!!play;$("game").hidden=!play;
+if(!play){$("code").textContent=S.code;
+$("lb").innerHTML=S.lobby.map(p=>`<div class="p"><span>${esc(p.n)}${p.id==S.me?" (toi)":""}${p.off?" · absent":""}</span>${S.host&&p.id!=S.me?`<button class="x" onclick="S1({t:'kick',id:'${esc(p.id)}'})">✕</button>`:""}</div>`).join("");
+$("hb").hidden=!S.host;$("wt").hidden=S.host;return}
+if(S.turn!=lt){lt=S.turn;sent=false}
+const jr=S.j.r,mp=S.pl.find(p=>p.id==S.me);
+$("pot").textContent=S.pot+" 🪙";$("rd").textContent=((S.hand||[]).length||S.pl[0].k)+" cartes";$("jk").innerHTML=card(S.j);
+$("pls").innerHTML=S.pl.map(p=>`<div class="p ${S.cur==p.id?"cur":""}"><span>${esc(p.n)}${p.id==S.me?" (toi)":""} · ${p.c} jetons</span><span class="t ${S.cur==p.id?"":p.a=="tap"?"tap":"pas"}">${S.cur==p.id?"réfléchit…":p.off?"absent":p.a=="tap"?"a tapé":p.a=="pass"?"a passé":p.k+" cartes"}</span></div>`).join("");
+$("mine").hidden=!mp;
+$("me").innerHTML=(S.hand||[]).map(c=>card(c,c.r==jr)).join("");
+$("wl").textContent=mp&&mp.c<1?"(0 jeton : si tu passes, tu perds)":(S.hand||[]).some(c=>c.r==jr)?"(bordure dorée = joker)":"";
+$("bst").innerHTML=S.bst?`<div class="mu">Meilleure combinaison : <b style="color:var(--tx)">${esc(S.bst.d)}</b><br>${esc(S.bst.a)}</div>`:"";
+$("log").textContent=(mp?"":"Tu regardes la partie. ")+(S.msg||"");
+$("bt").disabled=$("bp").disabled=!(mp&&S.cur==S.me&&!S.res&&!sent);
+const r=S.res;$("res").hidden=!r;
+if(r)$("res").innerHTML=resHTML(r)+(S.host?`<button class="big" style="width:100%" onclick="S1({t:'next'})">${esc(r.b||"Continuer")}</button>`:"")}
+</script></body></html>
